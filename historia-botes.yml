@@ -1,0 +1,36 @@
+name: Historia diaria de botes
+
+on:
+  schedule:
+    # Hora en UTC: 07:15 UTC = 8:15 en Canarias (horario de verano)
+    # y 7:15 en invierno. Ajusta si quieres otra hora.
+    - cron: "15 7 * * *"
+  workflow_dispatch: {}   # botón "Run workflow" para lanzarlo a mano
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Generar y enviar historia
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python generar_historia.py
+
+      - name: Guardar copia de la imagen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historia-botes
+          path: salida/*.png
+          retention-days: 7
+          if-no-files-found: ignore
