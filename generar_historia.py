@@ -60,22 +60,41 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
 # ─────────────────────────── DATOS ───────────────────────────
 
 def descargar_datos():
+    """Prueba varias vías, de la más directa a la de respaldo."""
     cabeceras = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                      "(KHTML, like Gecko) Chrome/128.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
-        "Referer": "https://www.loteriasyapuestas.es/es",
+        "Accept-Language": "es-ES,es;q=0.9",
+        "Referer": "https://www.loteriasyapuestas.es/es/resultados",
     }
-    ultimo_error = None
-    for intento in range(3):
+    errores = []
+
+    # Vía 1: conexión que se identifica como un navegador Chrome real
+    try:
+        from curl_cffi import requests as navegador
+        for intento in range(3):
+            try:
+                with navegador.Session(impersonate="chrome") as s:
+                    s.get("https://www.loteriasyapuestas.es/es", timeout=30)  # cookies
+                    r = s.get(URL_DATOS, headers=cabeceras, timeout=30)
+                r.raise_for_status()
+                return r.json()
+            except Exception as e:  # noqa: BLE001
+                errores.append(f"navegador: {e}")
+                time.sleep(8 * (intento + 1))
+    except ImportError:
+        errores.append("curl_cffi no instalado")
+
+    # Vía 2: puente de respaldo (Google Apps Script), si está configurado
+    alternativa = os.environ.get("URL_ALTERNATIVA")
+    if alternativa:
         try:
-            r = requests.get(URL_DATOS, headers=cabeceras, timeout=30)
+            r = requests.get(alternativa, timeout=60)
             r.raise_for_status()
             return r.json()
         except Exception as e:  # noqa: BLE001
-            ultimo_error = e
-            time.sleep(10 * (intento + 1))
-    raise RuntimeError(f"No se pudieron descargar los botes: {ultimo_error}")
+            errores.append(f"respaldo: {e}")
+
+    raise RuntimeError("No se pudieron descargar los botes. " + " | ".join(errores[-2:]))
 
 
 def leer_fecha(texto):
