@@ -1,0 +1,11 @@
+[{"fecha":"2026-10-06 00:00:00","dia_semana":"martes","id_sorteo":"1324702080","game_id":"EMIL","cierre":"2026-10-06 20:30:00","premio_bote":"17000000","estado":"abierto"},
+{"fecha":"2026-10-06 00:00:00","dia_semana":"martes","id_sorteo":"1324701279","game_id":"BONO","cierre":"2026-10-06 21:00:00","premio_bote":"600000","estado":"abierto"},
+{"fecha":"2026-10-06 00:00:00","dia_semana":"martes","id_sorteo":"1324703063","game_id":"LOTU","cierre":"2026-10-06 10:15:00","premio_bote":"1855000","estado":"cerrado"},
+{"fecha":"2026-10-07 00:00:00","dia_semana":"miércoles","id_sorteo":"1324801280","game_id":"BONO","cierre":"2026-10-06 21:00:00","premio_bote":null,"estado":"abierto"},
+{"fecha":"2026-10-08 00:00:00","dia_semana":"jueves","id_sorteo":"1324904121","game_id":"LAPR","cierre":"2026-10-08 21:15:00","premio_bote":"33500000","estado":"abierto"},
+{"fecha":"2026-10-08 00:00:00","dia_semana":"jueves","id_sorteo":"1324914081","game_id":"EDMS","cierre":"2026-10-08 20:30:00","premio_bote":null,"estado":"abierto"},
+{"fecha":"2026-10-11 00:00:00","dia_semana":"domingo","id_sorteo":"1325205041","game_id":"ELGR","cierre":"2026-10-11 21:15:00","premio_bote":"18600000","estado":"abierto"},
+{"fecha":"2026-10-11 00:00:00","dia_semana":"domingo","id_sorteo":"1325206057","game_id":"LAQU","cierre":"2026-10-10 14:00:00","premio_bote":"1500000","estado":"abierto","jornada":12},
+{"fecha":"2026-10-11 00:00:00","dia_semana":"domingo","id_sorteo":"1325207066","game_id":"QGOL","cierre":"2026-10-10 14:00:00","premio_bote":"80000","estado":"abierto","jornada":13},
+{"fecha":"2026-10-11 00:00:00","dia_semana":"domingo","id_sorteo":"1325203064","game_id":"LOTU","cierre":"2026-10-11 10:45:00","premio_bote":null,"estado":"cerrado","jornada":64},
+{"fecha":"2026-10-12 21:00:00","dia_semana":"lunes","id_sorteo":"1325309082","game_id":"LNAC","cierre":"2026-10-12 20:30:00","nombre":" SORTEO EXTRAORDINARIO DÍA DE LA HISPANIDAD","premio_bote":"15000000","estado":"abierto"}]
