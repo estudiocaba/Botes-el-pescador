@@ -46,7 +46,10 @@ ZONA = ZoneInfo("Atlantic/Canary")     # hora de la administración
 ZONA_SELAE = ZoneInfo("Europe/Madrid")  # Loterías da los cierres en hora peninsular
 
 URL_DATOS = "https://www.loteriasyapuestas.es/servicios/proximosv3?game_id=TODOS&num=10"
-GRAPH = "https://graph.facebook.com/" + os.environ.get("GRAPH_VERSION", "v25.0")
+VERSION_API = os.environ.get("GRAPH_VERSION", "v25.0")
+# Según cómo se generó la clave, Meta la acepta en uno u otro servidor;
+# el script prueba los dos y se queda con el que funcione.
+SERVIDORES_META = ["https://graph.facebook.com", "https://graph.instagram.com"]
 
 # A partir de esta hora (UTC) el intento se considera el último del día:
 # si falla, te llega el aviso por Telegram para hacerla a mano.
@@ -302,14 +305,18 @@ def instagram_config():
     return (token, usuario) if token and usuario else (None, None)
 
 
-def _graph(metodo, ruta, token, **datos):
+_servidor = None
+
+
+def _llamar(servidor, metodo, ruta, token, datos):
     """Llamada a la API de Meta sin poner la clave en la URL (para que nunca
     aparezca en los registros, que en un repositorio público son visibles)."""
+    url = f"{servidor}/{VERSION_API}/{ruta}"
     cab = {"Authorization": f"Bearer {token}"}
     if metodo == "GET":
-        r = requests.get(f"{GRAPH}/{ruta}", params=datos, headers=cab, timeout=60)
+        r = requests.get(url, params=datos, headers=cab, timeout=60)
     else:
-        r = requests.post(f"{GRAPH}/{ruta}", data=datos, headers=cab, timeout=60)
+        r = requests.post(url, data=datos, headers=cab, timeout=60)
     try:
         cuerpo = r.json()
     except ValueError:
@@ -319,6 +326,27 @@ def _graph(metodo, ruta, token, **datos):
         detalle = err.get("error_user_msg") or err.get("message") or f"HTTP {r.status_code}"
         raise AvisoError(f"Meta respondió: {detalle}")
     return cuerpo
+
+
+def _servidor_valido(token, usuario):
+    """Averigua en qué servidor de Meta funciona la clave."""
+    global _servidor
+    if _servidor:
+        return _servidor
+    errores = []
+    for servidor in SERVIDORES_META:
+        try:
+            _llamar(servidor, "GET", usuario, token, {"fields": "username"})
+            _servidor = servidor
+            return servidor
+        except AvisoError as e:
+            errores.append(str(e))
+    raise AvisoError(errores[0])
+
+
+def _graph(metodo, ruta, token, **datos):
+    usuario = os.environ.get("IG_USER_ID", "me")
+    return _llamar(_servidor_valido(token, usuario), metodo, ruta, token, datos)
 
 
 def probar_instagram():
