@@ -2,10 +2,31 @@ name: Historia diaria de botes
 
 on:
   schedule:
-    # Hora en UTC: 07:15 UTC = 8:15 en Canarias (horario de verano)
-    # y 7:15 en invierno. Ajusta si quieres otra hora.
-    - cron: "15 7 * * *"
-  workflow_dispatch: {}   # botón "Run workflow" para lanzarlo a mano
+    # Un intento cada hora, de 8:05 a 13:05 (hora de Canarias en invierno;
+    # en verano es una hora más tarde). El primero que funciona publica
+    # y los demás ven que ya está hecho y no hacen nada.
+    - cron: "5 8-13 * * *"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Repetir aunque ya se haya hecho hoy"
+        type: boolean
+        default: false
+      publicar:
+        description: "Publicar en Instagram (si no, solo Telegram)"
+        type: boolean
+        default: true
+      probar:
+        description: "Solo comprobar la conexión con Instagram (no publica nada)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # para guardar la imagen pública y el registro del día
+
+concurrency:
+  group: historia-botes
+  cancel-in-progress: false
 
 jobs:
   generar:
@@ -20,17 +41,20 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt
 
-      - name: Generar y enviar historia
+      - name: Generar, publicar y avisar
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python generar_historia.py
-
-      - name: Guardar copia de la imagen
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: historia-botes
-          path: salida/*.png
-          retention-days: 7
-          if-no-files-found: ignore
+          URL_ALTERNATIVA: ${{ secrets.URL_ALTERNATIVA }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          PUBLICAR_INSTAGRAM: ${{ vars.PUBLICAR_INSTAGRAM }}
+          FORZAR: ${{ inputs.forzar }}
+          PUBLICAR: ${{ inputs.publicar }}
+          PROBAR: ${{ inputs.probar }}
+        run: |
+          ARGS=""
+          if [ "$FORZAR" = "true" ]; then ARGS="$ARGS --forzar"; fi
+          if [ "$PUBLICAR" = "false" ]; then ARGS="$ARGS --no-publicar"; fi
+          if [ "$PROBAR" = "true" ]; then ARGS="$ARGS --probar-instagram"; fi
+          python generar_historia.py $ARGS
