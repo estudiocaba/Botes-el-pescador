@@ -5,12 +5,19 @@ Cada mañana:
 1. Lee los próximos sorteos del servicio público de Loterías y Apuestas del Estado.
 2. Elige, para cada juego, el próximo sorteo abierto con bote anunciado y
    comprueba que las cifras sean razonables antes de seguir.
-3. Escribe fecha, juegos y botes sobre la plantilla.
-4. Publica la historia en Instagram (si está configurado).
-5. Te envía la imagen y el resumen por Telegram.
+3. Los 3 botes más altos se contrastan con una segunda fuente (lotoluck.com).
+   Cada uno que coincide exactamente sale en su propia story «número + juego»
+   (historia_numero.py). Si alguno no coincide, no se publica y llega un aviso.
+4. El resto de juegos sale en la story «Ahora en juego» (plantilla.png), que se
+   publica la última. Si ninguno pudo contrastarse, «Ahora en juego» los lleva todos.
+5. Te envía las imágenes y el resumen por Telegram.
 
-GitHub lo lanza varias veces por la mañana; la primera ejecución que funciona
-publica y deja una marca en registro/, y las siguientes ven la marca y no hacen nada.
+No tiene horario de GitHub (llegaba con horas de retraso): la lanza a hora fija,
+a las 07:57 de Canarias, la tarea programada «La Relojera» con hora_limite=11:00.
+Pasada esa hora no publica en Instagram y te manda las imágenes para subirlas a mano.
+Cada story publicada se anota en registro/AAAA-MM-DD-piezas.txt, así que si una
+ejecución se corta a medias, la siguiente no repite las que ya salieron; al
+terminar todas se deja la marca del día en registro/AAAA-MM-DD.txt.
 
 Uso:
     python generar_historia.py                         # normal
@@ -32,6 +39,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 from PIL import Image, ImageDraw, ImageFont
+
+from historia_numero import comprobar_segunda_fuente, formato_bote, generar_numero
 
 # ─────────────────────────── CONFIGURACIÓN ───────────────────────────
 
@@ -55,6 +64,7 @@ SERVIDORES_META = ["https://graph.facebook.com", "https://graph.instagram.com"]
 # si falla, te llega el aviso por Telegram para hacerla a mano.
 HORA_LIMITE_UTC = 13
 DIAS_GUARDAR_IMAGENES = 14
+STORIES_NUMERO = 3   # stories «número + juego»: los botes más altos
 
 # Juegos que aparecen en la historia, en orden de prioridad.
 # Para quitar uno, bórralo o coméntalo con #. Máximo recomendado: 6.
@@ -396,37 +406,59 @@ def guardar_en_repo(rutas, mensaje):
     raise AvisoError("No se pudo guardar en GitHub (revisa los permisos de Actions).")
 
 
-def subir_imagen_publica(jpg, hoy):
-    """Copia la imagen a imagenes/, borra las antiguas y devuelve su dirección pública."""
+def subir_imagenes_publicas(jpgs, hoy):
+    """Copia las imágenes a imagenes/, borra las antiguas y devuelve sus direcciones públicas."""
     CARPETA_IMAGENES.mkdir(exist_ok=True)
-    destino = CARPETA_IMAGENES / jpg.name
-    destino.write_bytes(jpg.read_bytes())
+    for jpg in jpgs:
+        (CARPETA_IMAGENES / jpg.name).write_bytes(jpg.read_bytes())
     limite = hoy.date() - timedelta(days=DIAS_GUARDAR_IMAGENES)
     for vieja in CARPETA_IMAGENES.glob("botes-*.jpg"):
         try:
-            if datetime.strptime(vieja.stem[6:], "%Y-%m-%d").date() < limite:
+            if datetime.strptime(vieja.stem[6:16], "%Y-%m-%d").date() < limite:
                 vieja.unlink()
         except ValueError:
             pass
-    guardar_en_repo([CARPETA_IMAGENES], f"Imagen de botes {hoy:%Y-%m-%d}")
+    guardar_en_repo([CARPETA_IMAGENES], f"Imágenes de botes {hoy:%Y-%m-%d}")
 
     repo = os.environ["GITHUB_REPOSITORY"]
     rama = os.environ.get("GITHUB_REF_NAME", "main")
-    url = f"https://raw.githubusercontent.com/{repo}/{rama}/imagenes/{jpg.name}"
-    for _ in range(18):  # esperar hasta 3 minutos a que esté accesible
-        try:
-            r = requests.head(url, timeout=20)
-            if r.status_code == 200:
-                return url
-        except requests.RequestException:
-            pass
-        time.sleep(10)
-    raise AvisoError("La imagen no quedó accesible en internet. "
-                     "¿El repositorio está en modo público?")
+    urls = {}
+    for jpg in jpgs:
+        url = f"https://raw.githubusercontent.com/{repo}/{rama}/imagenes/{jpg.name}"
+        for _ in range(18):  # esperar hasta 3 minutos a que esté accesible
+            try:
+                if requests.head(url, timeout=20).status_code == 200:
+                    urls[jpg] = url
+                    break
+            except requests.RequestException:
+                pass
+            time.sleep(10)
+        else:
+            raise AvisoError("La imagen no quedó accesible en internet. "
+                             "¿El repositorio está en modo público?")
+    return urls
 
 
 def marca_del_dia(hoy):
     return CARPETA_REGISTRO / f"{hoy:%Y-%m-%d}.txt"
+
+
+def piezas_del_dia(hoy):
+    return CARPETA_REGISTRO / f"{hoy:%Y-%m-%d}-piezas.txt"
+
+
+def piezas_publicadas(hoy):
+    f = piezas_del_dia(hoy)
+    if not f.exists():
+        return set()
+    return {l.split(" ")[0] for l in f.read_text(encoding="utf-8").splitlines() if l.strip()}
+
+
+def anotar_pieza(hoy, clave, texto):
+    CARPETA_REGISTRO.mkdir(exist_ok=True)
+    with piezas_del_dia(hoy).open("a", encoding="utf-8") as fh:
+        fh.write(f"{clave} {texto}\n")
+    guardar_en_repo([CARPETA_REGISTRO], f"Registro {hoy:%Y-%m-%d}: {clave}")
 
 
 def dejar_marca(hoy, texto):
@@ -445,6 +477,9 @@ def main():
     p.add_argument("--forzar", action="store_true", help="repetir aunque ya se hizo hoy")
     p.add_argument("--no-publicar", action="store_true", help="no publicar en Instagram")
     p.add_argument("--probar-instagram", action="store_true")
+    p.add_argument("--segunda-fuente", help="HTML guardado de la segunda fuente, para pruebas")
+    p.add_argument("--hora-limite", default=os.environ.get("HORA_LIMITE", ""),
+                   help="HH:MM de Canarias: pasada esa hora no se publica en Instagram")
     a = p.parse_args()
 
     en_actions = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -496,36 +531,92 @@ def main():
         print(f"Intento fallido, se reintentará en la próxima hora: {e}")
         return
 
-    # 2. Imagen
-    png, jpg = generar_imagen(botes, ahora)
+    # 2. Contraste con la segunda fuente y reparto entre las dos stories
+    mayores = sorted(botes, key=lambda b: -b["bote"])[:STORIES_NUMERO]
+    html_segunda = (Path(a.segunda_fuente).read_text(encoding="utf-8")
+                    if a.segunda_fuente else None)
+    contraste = comprobar_segunda_fuente(mayores, html_segunda)
+    numeros = [b for b in mayores if contraste[b["codigo"]][0]]
+    dudosos = [b for b in mayores if not contraste[b["codigo"]][0]]
+    con_numero = {b["codigo"] for b in numeros}
+    resto = [b for b in botes if b["codigo"] not in con_numero]
+    avisos_contraste = [f"• {b['juego']} ({euros(b['bote'])}): {contraste[b['codigo']][1]}"
+                        for b in dudosos]
+    for linea in avisos_contraste:
+        print("Sin story de número:", linea)
+
+    # 3. Imágenes, en el orden en que se publican: números (de mayor a menor) y «Ahora en juego»
+    piezas = []
+    for b in numeros:
+        png, jpg = generar_numero(b, ahora, CARPETA_SALIDA)
+        n, u = formato_bote(b["bote"])
+        piezas.append({"clave": f"numero-{b['codigo']}", "png": png, "jpg": jpg,
+                       "texto": f"{b['juego']}: {n} {u.lower()}"})
+    if resto:
+        png, jpg = generar_imagen(resto, ahora)
+        piezas.append({"clave": "ahora-en-juego", "png": png, "jpg": jpg,
+                       "texto": "Ahora en juego: " + ", ".join(b["juego"] for b in resto)})
     lista = resumen(botes, ahora)
     print(lista)
-    print("Imagen:", png)
+    for pz in piezas:
+        print("Imagen:", pz["png"])
 
-    # 3. Instagram
+    nota_contraste = ""
+    if avisos_contraste:
+        nota_contraste = ("\n\n⚠️ Sin story de número (no coincide con la segunda fuente; "
+                          "va en «Ahora en juego»):\n" + "\n".join(avisos_contraste))
+
+    def mandar_imagenes(titulo):
+        avisar(f"{titulo}\n{fecha_larga(ahora)}\n\n{lista}{nota_contraste}")
+        for pz in piezas:
+            if not a.sin_telegram:
+                enviar_telegram(pz["texto"], pz["png"])
+
+    # ¿Ya es tarde para publicar?
+    tarde = False
+    if a.hora_limite and publicar:
+        limite = datetime.strptime(a.hora_limite, "%H:%M").time()
+        tarde = datetime.now(ZONA).time() > limite
+
+    # 4. Instagram
+    if publicar and tarde:
+        dejar_marca(ahora, f"no publicada: llegó tarde ({datetime.now(ZONA):%H:%M}, límite {a.hora_limite})")
+        mandar_imagenes(f"⚠️ Las stories de botes llegaron tarde (después de las {a.hora_limite}) "
+                        "y no se publicaron. Si aún sirven, súbelas a mano en este orden:")
+        sys.exit(1)
+
     if publicar:
+        hechas = set() if a.forzar else piezas_publicadas(ahora)
+        pendientes = [pz for pz in piezas if pz["clave"] not in hechas]
         try:
-            url = subir_imagen_publica(jpg, ahora)
-            id_publicacion = publicar_historia(url)
+            urls = subir_imagenes_publicas([pz["jpg"] for pz in pendientes], ahora) if pendientes else {}
+            for pz in pendientes:
+                id_publicacion = publicar_historia(urls[pz["jpg"]])
+                anotar_pieza(ahora, pz["clave"],
+                             f"publicada a las {datetime.now(ZONA):%H:%M} (id {id_publicacion})")
         except (AvisoError, subprocess.CalledProcessError, KeyError) as e:
             if ultimo_intento:
+                ya = piezas_publicadas(ahora)
+                faltan = [pz for pz in piezas if pz["clave"] not in ya]
                 avisar(f"⚠️ Botes de hoy, {fecha_larga(ahora)}\n\n{lista}\n\n"
                        f"No se pudo publicar en Instagram: {e}\n"
-                       "Súbela a mano con esta imagen.", png)
+                       f"Ya salieron {len(piezas) - len(faltan)} de {len(piezas)}. "
+                       "Te mando las que faltan para subirlas a mano, en este orden.")
+                for pz in faltan:
+                    if not a.sin_telegram:
+                        enviar_telegram(pz["texto"], pz["png"])
                 sys.exit(1)
-            print(f"No se pudo publicar, se reintentará en la próxima hora: {e}")
+            print(f"No se pudo publicar, se reintentará: {e}")
             return
         hora = datetime.now(ZONA).strftime("%H:%M")
-        dejar_marca(ahora, f"publicada en Instagram a las {hora} (id {id_publicacion})")
-        avisar(f"✅ Historia publicada en Instagram a las {hora}\n"
-               f"{fecha_larga(ahora)}\n\n{lista}", png)
+        dejar_marca(ahora, f"publicadas en Instagram a las {hora} ({len(piezas)} stories)")
+        mandar_imagenes(f"✅ {len(piezas)} stories de botes publicadas en Instagram a las {hora}")
         return
 
-    # 4. Sin Instagram: solo entrega por Telegram
+    # 5. Sin Instagram: solo entrega por Telegram
     if en_actions:
         dejar_marca(ahora, "enviada por Telegram (sin publicar en Instagram)")
-    avisar(f"🎟️ Botes de hoy, {fecha_larga(ahora)}\n\n{lista}\n\nRevisa y sube la historia ✅", png)
-
+    mandar_imagenes("🎟️ Botes de hoy. Revisa y sube las stories en este orden ✅")
 
 if __name__ == "__main__":
     main()

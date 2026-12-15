@@ -6,19 +6,36 @@ copia por Telegram. Coste: 0 €.
 
 ## Cómo funciona cada día
 
-- GitHub lo intenta cada hora entre las **8:05 y las 13:05** (hora de Canarias
-  en invierno; en verano, una hora más tarde).
-- El primer intento que funciona publica la historia y deja una marca en la
-  carpeta `registro/`. Los siguientes ven la marca y no hacen nada.
-- Antes de publicar comprueba que las cifras sean razonables: al menos 3 juegos,
-  botes entre 10.000 € y 300 millones, sorteos en los próximos 8 días. Si algo
-  no cuadra, **no publica**.
-- Si a las 13:00 todavía no ha podido publicar, te llega un aviso por Telegram
-  con la imagen (si se pudo generar) para que la subas a mano.
+- A las **07:57 (hora de Canarias)** la tarea programada «La Relojera» lanza el
+  proceso. Ya no usa el horario de GitHub, que llegaba con horas de retraso.
+  Si por lo que sea el proceso arranca después de las **11:00**, no publica en
+  Instagram y te manda las imágenes por Telegram para subirlas a mano.
+- Descarga los botes del servicio oficial de Loterías y Apuestas del Estado y
+  comprueba que sean razonables: al menos 3 juegos, botes entre 10.000 € y
+  300 millones, sorteos en los próximos 8 días. Si algo no cuadra, **no publica**.
+- Los **3 botes más altos** se contrastan con una segunda fuente
+  (lotoluck.com/botes): mismo juego, misma fecha de sorteo y la misma cifra
+  exacta. Cada uno que coincide sale en su propia story «número + juego»
+  (por ejemplo «17 MILLONES · EUROMILLONES»). El número se resume sin redondear
+  nunca hacia arriba: 17.500.000 € es «17,5 MILLONES», 1.995.000 € es
+  «1,99 MILLONES» y 600.000 € es «600 MIL».
+- Si alguno no coincide, **no sale su story de número**: ese juego pasa a
+  «Ahora en juego» y te llega un aviso con las dos cifras.
+- Orden en Instagram: primero las stories de número (de mayor a menor bote) y
+  la última «Ahora en juego», con el resto de juegos.
+- Cada story publicada se anota en `registro/AAAA-MM-DD-piezas.txt`. Si el
+  proceso se corta a medias, al relanzarlo no se repiten las que ya salieron.
+  Al terminar todas queda la marca del día en `registro/AAAA-MM-DD.txt`.
+- Diseño: `plantilla-bote.png` (fondo, logo, WhatsApp y pie) con Montserrat
+  (`fonts/`, licencia OFL) para la story de número; `plantilla.png` para
+  «Ahora en juego».
 
 Mensajes de Telegram:
-- ✅ **Historia publicada en Instagram**: todo bien, solo revisa las cifras.
-- ⚠️ **Aviso**: no se publicó; el mensaje explica por qué.
+- ✅ **Stories publicadas**: todo bien, revisa las cifras.
+- ⚠️ **Aviso**: algo no se publicó; el mensaje explica por qué y trae las imágenes.
+
+Para lanzarlo a mano: pestaña **Actions → Historia diaria de botes → Run workflow**
+(deja «hora límite» vacío).
 
 ## Configurar Instagram (una sola vez)
 

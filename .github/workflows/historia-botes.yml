@@ -1,13 +1,15 @@
 name: Historia diaria de botes
 
 on:
-  schedule:
-    # Un intento cada hora, de 8:05 a 13:05 (hora de Canarias en invierno;
-    # en verano es una hora más tarde). El primero que funciona publica
-    # y los demás ven que ya está hecho y no hacen nada.
-    - cron: "5 8-13 * * *"
+  # Sin horario de GitHub: su programador la lanzaba con horas de retraso (salió a la 01:27,
+  # a las 23:42 y a las 04:56 en diciembre de 2026). La lanza a hora fija, a las 07:57 de
+  # Canarias, la tarea programada «La Relojera» con hora_limite=11:00.
   workflow_dispatch:
     inputs:
+      hora_limite:
+        description: "Hora de Canarias (HH:MM) a partir de la cual ya no se publica. Vacío = sin límite"
+        required: false
+        default: ""
       forzar:
         description: "Repetir aunque ya se haya hecho hoy"
         type: boolean
@@ -52,6 +54,7 @@ jobs:
           FORZAR: ${{ inputs.forzar }}
           PUBLICAR: ${{ inputs.publicar }}
           PROBAR: ${{ inputs.probar }}
+          HORA_LIMITE: ${{ inputs.hora_limite }}
         run: |
           ARGS=""
           if [ "$FORZAR" = "true" ]; then ARGS="$ARGS --forzar"; fi
