@@ -1,0 +1,89 @@
+name: Stories del plan (Lotería El Pescador)
+
+# Publica las stories del plan mensual de Lotería El Pescador (Navidad, Reyes, juegos del mes) con las
+# mismas claves de Instagram que ya usa la historia de botes (IG_TOKEN e IG_USER_ID de este repositorio).
+#
+# El plan se sigue preparando en estudiocaba/caba-kami-stories (es público): de allí se toman el código
+# (src/stories/publicar.js), la marca y, de su rama publico, las imágenes, los resúmenes semana-*.json y
+# aprobadas.txt (lo que La Mensajera deja aprobado desde Notion). Este workflow no escribe en ese repositorio:
+# lo ya publicado se anota aquí, en registro/plan/publicadas.txt (y lo que llegó tarde en registro/plan/tarde.txt),
+# para no repetir ninguna story.
+#
+# Mismas reglas que allí: solo salen las de hoy aprobadas y desde 30 min antes hasta 3 h después de su hora.
+# No toca la historia de botes (historia-botes.yml). Lo lanza La Relojera a las 07:57 y 16:57 (hora canaria).
+on:
+  workflow_dispatch:
+    inputs:
+      fecha:
+        description: "Fecha (AAAA-MM-DD). Vacío = hoy"
+        required: false
+
+permissions:
+  contents: write   # para guardar registro/plan/
+
+concurrency:
+  group: stories-plan
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Traer el plan (caba-kami-stories)
+        uses: actions/checkout@v4
+        with:
+          repository: estudiocaba/caba-kami-stories
+          path: plan
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Publicar y anotar
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUBLIC_BASE_URL: https://raw.githubusercontent.com/estudiocaba/caba-kami-stories/publico
+          PUBLICAR_INSTAGRAM: ${{ vars.PUBLICAR_INSTAGRAM }}
+          FECHA: ${{ inputs.fecha }}
+        run: |
+          # Mismo interruptor que la historia de botes: con la variable PUBLICAR_INSTAGRAM=no no se publica nada.
+          if [ "$(echo "$PUBLICAR_INSTAGRAM" | tr -d ' ' | tr A-Z a-z)" = "no" ]; then
+            echo "PUBLICAR_INSTAGRAM=no: hoy no se publican las stories del plan."; exit 0
+          fi
+          CUENTA=loteria-el-pescador
+          # publicar.js busca las claves con los nombres de la marca; se le dan las de este repositorio.
+          export SECRETOS=$(jq -n --arg t "$IG_TOKEN" --arg u "$IG_USER_ID" \
+            '{IG_TOKEN_LOTERIA_EL_PESCADOR: $t, IG_USER_LOTERIA_EL_PESCADOR: $u}')
+          DEST="$RUNNER_TEMP/publico"
+          git clone -q --depth 1 --branch publico https://github.com/estudiocaba/caba-kami-stories.git "$DEST"
+          DIR="$DEST/stories/$CUENTA"
+          mkdir -p "$DIR" registro/plan
+          # Lo ya publicado: lo anotado aquí más lo que hubiera anotado caba-kami-stories.
+          for f in publicadas.txt tarde.txt; do
+            cat "$DIR/$f" "registro/plan/$f" 2>/dev/null | sed '/^\s*$/d' | sort -u > "$RUNNER_TEMP/$f"
+            cp "$RUNNER_TEMP/$f" "$DIR/$f"
+          done
+          ARGS="$DEST --cuenta $CUENTA"
+          [ -n "$FECHA" ] && ARGS="$ARGS --fecha $FECHA"
+          node plan/caba-kami-stories/src/stories/publicar.js $ARGS
+          for f in publicadas.txt tarde.txt; do
+            sed '/^\s*$/d' "$DIR/$f" | sort -u > "registro/plan/$f"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add registro/plan
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Stories del plan publicadas"
+          # Si la historia de botes guardó a la vez, se trae lo último y se reintenta.
+          for i in 1 2 3 4 5; do
+            git push -q && exit 0
+            git pull -q --rebase || { git rebase --abort 2>/dev/null; sleep 5; }
+            sleep $((i * 2))
+          done
+          echo "::error::Las stories se publicaron, pero no se pudieron anotar en registro/plan."
+          exit 1
