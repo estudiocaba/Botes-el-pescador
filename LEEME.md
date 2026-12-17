@@ -37,6 +37,24 @@ Mensajes de Telegram:
 Para lanzarlo a mano: pestaña **Actions → Historia diaria de botes → Run workflow**
 (deja «hora límite» vacío).
 
+## Stories del plan (Navidad, Reyes, juegos del mes)
+
+El plan mensual se prepara en `estudiocaba/caba-kami-stories` (semanas, imágenes y
+aprobación desde Notion), pero se **publica desde aquí**, con las mismas claves
+de Instagram que la historia de botes (`IG_TOKEN` e `IG_USER_ID`). No hace falta
+copiar ninguna clave a otro repositorio.
+
+- Workflow: `.github/workflows/stories-plan.yml` («Stories del plan»). Lo lanza
+  La Relojera a las 07:57 y a las 16:57 (hora de Canarias).
+- Solo publica las stories de hoy que estén aprobadas y desde 30 minutos antes
+  hasta 3 horas después de su hora.
+- Lo publicado se anota en `registro/plan/publicadas.txt` (y lo que llegó tarde
+  en `registro/plan/tarde.txt`), así no se repite ninguna.
+- La variable `PUBLICAR_INSTAGRAM=no` también lo apaga.
+- Para lanzarlo a mano: **Actions → Stories del plan → Run workflow**. Si una
+  story ya pasó de hora y aun así quieres sacarla, escribe su hora en «ahora»
+  (por ejemplo `08:00`).
+
 ## Configurar Instagram (una sola vez)
 
 Requisitos: la cuenta de Instagram es **de empresa** y está vinculada a la
