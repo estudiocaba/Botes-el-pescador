@@ -17,6 +17,9 @@ on:
       fecha:
         description: "Fecha (AAAA-MM-DD). Vacío = hoy"
         required: false
+      ahora:
+        description: "Hacer como si fuera esta hora canaria (HH:MM), para sacar a mano una story que ya pasó de hora. Vacío = la hora real"
+        required: false
 
 permissions:
   contents: write   # para guardar registro/plan/
@@ -50,6 +53,7 @@ jobs:
           PUBLIC_BASE_URL: https://raw.githubusercontent.com/estudiocaba/caba-kami-stories/publico
           PUBLICAR_INSTAGRAM: ${{ vars.PUBLICAR_INSTAGRAM }}
           FECHA: ${{ inputs.fecha }}
+          AHORA: ${{ inputs.ahora }}
         run: |
           # Mismo interruptor que la historia de botes: con la variable PUBLICAR_INSTAGRAM=no no se publica nada.
           if [ "$(echo "$PUBLICAR_INSTAGRAM" | tr -d ' ' | tr A-Z a-z)" = "no" ]; then
@@ -70,6 +74,7 @@ jobs:
           done
           ARGS="$DEST --cuenta $CUENTA"
           [ -n "$FECHA" ] && ARGS="$ARGS --fecha $FECHA"
+          [ -n "$AHORA" ] && ARGS="$ARGS --ahora $AHORA"
           node plan/caba-kami-stories/src/stories/publicar.js $ARGS
           for f in publicadas.txt tarde.txt; do
             sed '/^\s*$/d' "$DIR/$f" | sort -u > "registro/plan/$f"

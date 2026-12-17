@@ -51,7 +51,9 @@ copiar ninguna clave a otro repositorio.
 - Lo publicado se anota en `registro/plan/publicadas.txt` (y lo que llegó tarde
   en `registro/plan/tarde.txt`), así no se repite ninguna.
 - La variable `PUBLICAR_INSTAGRAM=no` también lo apaga.
-- Para lanzarlo a mano: **Actions → Stories del plan → Run workflow**.
+- Para lanzarlo a mano: **Actions → Stories del plan → Run workflow**. Si una
+  story ya pasó de hora y aun así quieres sacarla, escribe su hora en «ahora»
+  (por ejemplo `08:00`).
 
 ## Configurar Instagram (una sola vez)
 
